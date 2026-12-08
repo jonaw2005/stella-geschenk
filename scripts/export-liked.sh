@@ -12,6 +12,13 @@ container_id="$("${SUDO[@]}" docker compose ps -q app)"
 # Stream the current script into even an older image; only /tmp is written.
 remote_dir="$("${SUDO[@]}" docker exec -i "${container_id}" node --input-type=module - --output /tmp < "${REPO_ROOT}/scripts/export-liked.mjs")"
 [[ "${remote_dir}" == /tmp/liked-* ]] || { printf 'Unerwarteter Exportpfad.\n' >&2; exit 1; }
-"${SUDO[@]}" docker cp "${container_id}:${remote_dir}/." "${output_dir}/"
-if [[ "${EUID}" -ne 0 ]]; then "${SUDO[@]}" chown -R "$(id -u):$(id -g)" "${output_dir}"; fi
+# docker cp cannot reliably access tmpfs. Read inside the running container
+# and stream binary bytes without a TTY. Publish each file only after success.
+for filename in selection-state.json liked-locations.pdf; do
+  "${SUDO[@]}" docker exec "${container_id}" node --input-type=module -e '
+import { readFile } from "node:fs/promises";
+process.stdout.write(await readFile(process.argv[1]));
+' "${remote_dir}/${filename}" > "${output_dir}/${filename}.partial"
+  mv "${output_dir}/${filename}.partial" "${output_dir}/${filename}"
+done
 printf 'PDF und JSON-Sicherung: %s\n' "${output_dir}"
