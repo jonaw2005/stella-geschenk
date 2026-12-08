@@ -10,6 +10,7 @@ RUN npm run validate:content \
     && npm run typecheck \
     && npm test \
     && npm run test:server \
+    && npm run test:export \
     && npm run build
 
 FROM node:22-bookworm-slim AS runtime

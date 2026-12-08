@@ -1,6 +1,6 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -159,9 +159,13 @@ export function createAppServer() {
           const value = JSON.parse(await readBody(request))
           if (!validState(value)) return send(response, 400, JSON.stringify({ error: 'Ungültiger Auswahlstand' }), { 'Content-Type': 'application/json; charset=utf-8' })
           await mkdir(dataDir, { recursive: true })
-          await writeFile(`${stateFile}.tmp`, JSON.stringify(value, null, 2), 'utf8')
-          await writeFile(stateFile, await readFile(`${stateFile}.tmp`))
-          await unlink(`${stateFile}.tmp`).catch(() => {})
+          const temporaryFile = `${stateFile}.${randomUUID()}.tmp`
+          try {
+            await writeFile(temporaryFile, JSON.stringify(value, null, 2), 'utf8')
+            await rename(temporaryFile, stateFile)
+          } finally {
+            await unlink(temporaryFile).catch(() => {})
+          }
           return send(response, 204, '')
         }
         if (request.method === 'DELETE') {

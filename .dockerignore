@@ -5,6 +5,7 @@
 .env.*
 !.env.example
 data
+exports
 dist
 node_modules
 *.log

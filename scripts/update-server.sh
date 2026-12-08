@@ -20,6 +20,9 @@ fi
 cd "${REPO_ROOT}"
 "${SUDO[@]}" docker compose config --quiet
 
+log "Sichere den Auswahlstand außerhalb des Repositorys; bei Fehler kein Update"
+bash "${REPO_ROOT}/scripts/backup-selection.sh"
+
 log "Aktualisiere Basisimages und baue die vollständig getestete App"
 "${SUDO[@]}" docker compose pull caddy
 "${SUDO[@]}" docker compose build --pull app

@@ -1,29 +1,28 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { after, before, test } from 'node:test'
-import { createAppServer } from './server.mjs'
 
 let server
 let baseUrl
-let previousState
-const stateFile = resolve('data/selection-state.json')
+let temporaryDataDir
+const previousDataDir = process.env.DATA_DIR
 
 before(async () => {
-  previousState = await readFile(stateFile).catch(() => null)
+  temporaryDataDir = await mkdtemp(join(tmpdir(), 'reise-server-test-'))
+  process.env.DATA_DIR = temporaryDataDir
+  const { createAppServer } = await import('./server.mjs')
   server = createAppServer()
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   baseUrl = `http://127.0.0.1:${server.address().port}`
 })
 
 after(async () => {
-  await new Promise((resolve) => server.close(resolve))
-  if (previousState) {
-    await mkdir(resolve('data'), { recursive: true })
-    await writeFile(stateFile, previousState)
-  } else {
-    await unlink(stateFile).catch(() => {})
-  }
+  if (server) await new Promise((resolve) => server.close(resolve))
+  if (temporaryDataDir) await rm(temporaryDataDir, { recursive: true, force: true })
+  if (previousDataDir === undefined) delete process.env.DATA_DIR
+  else process.env.DATA_DIR = previousDataDir
 })
 
 test('zeigt ohne Sitzung die Abfrage des Geburtsdatums', async () => {

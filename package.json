@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "export:liked": "node scripts/export-liked.mjs",
+    "test:export": "node --test scripts/export-liked.test.mjs",
     "generate:content": "node scripts/generate-destinations.mjs",
     "validate:content": "node scripts/generate-destinations.mjs --check",
     "build": "npm run generate:content && tsc -b && vite build",
